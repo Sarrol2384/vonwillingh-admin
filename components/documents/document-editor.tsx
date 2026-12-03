@@ -36,7 +36,7 @@ import type {
 } from "@/lib/supabase/types";
 
 const selectClassName =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 type LineDraft = {
   key: string;
@@ -247,7 +247,7 @@ export function DocumentEditor({
           <Label htmlFor="client_id">Client</Label>
           <select
             id="client_id"
-            className={selectClassName}
+            className={`${selectClassName} w-full`}
             value={clientId}
             onChange={(e) => setClientId(e.target.value)}
             required
@@ -266,7 +266,7 @@ export function DocumentEditor({
           <Label htmlFor="status">Status</Label>
           <select
             id="status"
-            className={selectClassName}
+            className={`${selectClassName} w-full`}
             value={status}
             onChange={(e) => setStatus(e.target.value as DocumentStatus)}
           >
@@ -334,14 +334,14 @@ export function DocumentEditor({
           </p>
         ) : null}
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[920px] text-sm">
+          <table className="w-full min-w-[960px] text-sm">
             <thead className="bg-muted/50 text-left">
               <tr>
                 <th className="p-2 font-medium">Description</th>
                 <th className="w-36 p-2 font-medium">Done</th>
                 <th className="w-24 p-2 font-medium">Qty</th>
                 <th className="w-32 p-2 font-medium">Unit price</th>
-                <th className="w-44 p-2 font-medium">Discount</th>
+                <th className="w-52 min-w-52 p-2 font-medium">Discount</th>
                 <th className="w-32 p-2 font-medium text-right">Amount</th>
                 <th className="w-10 p-2" />
               </tr>
@@ -398,8 +398,8 @@ export function DocumentEditor({
                         }
                       />
                     </td>
-                    <td className="p-2">
-                      <div className="flex items-center gap-1">
+                    <td className="w-52 min-w-52 p-2">
+                      <div className="flex items-center gap-1.5">
                         <Input
                           type="number"
                           min="0"
@@ -414,9 +414,10 @@ export function DocumentEditor({
                             })
                           }
                           aria-label="Discount"
+                          className="min-w-[6.5rem] flex-1"
                         />
                         <select
-                          className={`${selectClassName} w-16 shrink-0`}
+                          className={`${selectClassName} w-[4.25rem] shrink-0 px-2`}
                           value={line.discount_type}
                           onChange={(e) =>
                             updateLine(line.key, {
