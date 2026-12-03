@@ -4,7 +4,9 @@ import {
   calcDocumentTotals,
   calcLineTotals,
   formatDate,
+  formatLineDiscount,
   formatZar,
+  hasAnyDiscount,
 } from "@/lib/money";
 import {
   LetterheadFooter,
@@ -29,7 +31,14 @@ export type PrintableClient = Pick<
 
 export type PrintableLine = Pick<
   DocumentLine,
-  "id" | "description" | "qty" | "unit_price" | "sort_order" | "done_date"
+    | "id"
+  | "description"
+  | "qty"
+  | "unit_price"
+  | "sort_order"
+  | "done_date"
+  | "discount_type"
+  | "discount_value"
 >;
 
 export type PrintableCompany = Pick<
@@ -59,9 +68,12 @@ export function PrintDocument({
     sorted.map((line) => ({
       qty: Number(line.qty),
       unit_price: Number(line.unit_price),
-      vat_rate: 0,
+      discount_type: line.discount_type,
+      discount_value: line.discount_value,
     })),
   );
+  // The discount column and totals lines only show when something is discounted.
+  const showDiscount = hasAnyDiscount(sorted);
   const title = DOCUMENT_TYPE_LABELS[document.type];
   const notes = customerFacingNotes(document.notes);
   const showValidity =
@@ -148,12 +160,22 @@ export function PrintDocument({
               <th className="py-2 pr-2 font-semibold">Description</th>
               <th className="w-16 py-2 pr-2 text-right font-semibold">Qty</th>
               <th className="w-24 py-2 pr-2 text-right font-semibold">Unit</th>
+              {showDiscount ? (
+                <th className="w-24 py-2 pr-2 text-right font-semibold">
+                  Discount
+                </th>
+              ) : null}
               <th className="w-28 py-2 text-right font-semibold">Amount</th>
             </tr>
           </thead>
           <tbody>
             {sorted.map((line) => {
-              const t = calcLineTotals({ ...line, vat_rate: 0 });
+              const t = calcLineTotals({
+                qty: Number(line.qty),
+                unit_price: Number(line.unit_price),
+                discount_type: line.discount_type,
+                discount_value: line.discount_value,
+              });
               return (
                 <tr
                   key={line.id}
@@ -173,6 +195,18 @@ export function PrintDocument({
                   <td className="py-2 pr-2 text-right tabular-nums">
                     {formatZar(Number(line.unit_price))}
                   </td>
+                  {showDiscount ? (
+                    <td className="py-2 pr-2 text-right tabular-nums">
+                      {t.line_discount > 0 ? (
+                        <>
+                          <div>{formatLineDiscount(line)}</div>
+                          <div className="text-neutral-500">
+                            -{formatZar(t.line_discount)}
+                          </div>
+                        </>
+                      ) : null}
+                    </td>
+                  ) : null}
                   <td className="py-2 text-right tabular-nums">
                     {formatZar(t.line_excl)}
                   </td>
@@ -184,6 +218,20 @@ export function PrintDocument({
 
         <div className="mt-6 flex justify-end">
           <dl className="w-64 space-y-1">
+            {showDiscount ? (
+              <>
+                <div className="flex justify-between">
+                  <dt>Subtotal</dt>
+                  <dd className="tabular-nums">{formatZar(totals.subtotal)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt>Total discount</dt>
+                  <dd className="tabular-nums">
+                    -{formatZar(totals.discount_total)}
+                  </dd>
+                </div>
+              </>
+            ) : null}
             <div className="flex justify-between border-t border-neutral-300 pt-2 text-base font-bold">
               <dt>Total</dt>
               <dd className="tabular-nums">{formatZar(totals.total)}</dd>

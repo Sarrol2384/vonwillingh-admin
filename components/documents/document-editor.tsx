@@ -22,6 +22,8 @@ import {
   calcLineTotals,
   DEFAULT_VAT_RATE,
   formatZar,
+  normalizeDiscountType,
+  type DiscountType,
   todayIsoDate,
 } from "@/lib/money";
 import type {
@@ -42,6 +44,8 @@ type LineDraft = {
   qty: string;
   unit_price: string;
   vat_rate: string;
+  discount_type: DiscountType;
+  discount_value: string;
   done_date: string;
 };
 
@@ -52,6 +56,8 @@ function emptyLine(): LineDraft {
     qty: "1",
     unit_price: "0",
     vat_rate: String(DEFAULT_VAT_RATE),
+    discount_type: "percent",
+    discount_value: "0",
     done_date: "",
   };
 }
@@ -68,6 +74,8 @@ function toDraft(lines: DocumentLine[]): LineDraft[] {
       qty: String(line.qty),
       unit_price: String(line.unit_price),
       vat_rate: String(line.vat_rate),
+      discount_type: normalizeDiscountType(line.discount_type),
+      discount_value: String(line.discount_value ?? 0),
       done_date: line.done_date ?? "",
     }));
 }
@@ -111,7 +119,8 @@ export function DocumentEditor({
       lineItems.map((l) => ({
         qty: Number(l.qty) || 0,
         unit_price: Number(l.unit_price) || 0,
-        vat_rate: 0,
+        discount_type: l.discount_type,
+        discount_value: Number(l.discount_value) || 0,
       })),
     );
   }, [lineItems]);
@@ -143,6 +152,8 @@ export function DocumentEditor({
         qty: "1",
         unit_price: String(item.unit_price),
         vat_rate: String(DEFAULT_VAT_RATE),
+        discount_type: "percent",
+        discount_value: "0",
         done_date: "",
       };
       if (blankIndex >= 0) {
@@ -193,6 +204,8 @@ export function DocumentEditor({
           qty: Number(l.qty) || 0,
           unit_price: Number(l.unit_price) || 0,
           vat_rate: 0,
+          discount_type: l.discount_type,
+          discount_value: Number(l.discount_value) || 0,
           sort_order: index,
           done_date: l.done_date.trim() || null,
         })),
@@ -321,13 +334,14 @@ export function DocumentEditor({
           </p>
         ) : null}
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[920px] text-sm">
             <thead className="bg-muted/50 text-left">
               <tr>
                 <th className="p-2 font-medium">Description</th>
                 <th className="w-36 p-2 font-medium">Done</th>
                 <th className="w-24 p-2 font-medium">Qty</th>
                 <th className="w-32 p-2 font-medium">Unit price</th>
+                <th className="w-44 p-2 font-medium">Discount</th>
                 <th className="w-32 p-2 font-medium text-right">Amount</th>
                 <th className="w-10 p-2" />
               </tr>
@@ -337,7 +351,8 @@ export function DocumentEditor({
                 const lineTotal = calcLineTotals({
                   qty: Number(line.qty) || 0,
                   unit_price: Number(line.unit_price) || 0,
-                  vat_rate: 0,
+                  discount_type: line.discount_type,
+                  discount_value: Number(line.discount_value) || 0,
                 });
                 return (
                   <tr key={line.key} className="border-t">
@@ -383,7 +398,46 @@ export function DocumentEditor({
                         }
                       />
                     </td>
+                    <td className="p-2">
+                      <div className="flex items-center gap-1">
+                        <Input
+                          type="number"
+                          min="0"
+                          max={
+                            line.discount_type === "percent" ? "100" : undefined
+                          }
+                          step="0.01"
+                          value={line.discount_value}
+                          onChange={(e) =>
+                            updateLine(line.key, {
+                              discount_value: e.target.value,
+                            })
+                          }
+                          aria-label="Discount"
+                        />
+                        <select
+                          className={`${selectClassName} w-16 shrink-0`}
+                          value={line.discount_type}
+                          onChange={(e) =>
+                            updateLine(line.key, {
+                              discount_type: normalizeDiscountType(
+                                e.target.value,
+                              ),
+                            })
+                          }
+                          aria-label="Discount type"
+                        >
+                          <option value="percent">%</option>
+                          <option value="amount">R</option>
+                        </select>
+                      </div>
+                    </td>
                     <td className="p-2 text-right tabular-nums">
+                      {lineTotal.line_discount > 0 ? (
+                        <div className="text-xs text-muted-foreground line-through">
+                          {formatZar(lineTotal.line_gross)}
+                        </div>
+                      ) : null}
                       {formatZar(lineTotal.line_excl)}
                     </td>
                     <td className="p-2">
@@ -417,7 +471,18 @@ export function DocumentEditor({
           />
         </div>
         <div className="rounded-lg border bg-muted/30 p-4 text-sm">
-          <div className="flex justify-between border-t-0 pt-0 text-base font-semibold">
+          <div className="mb-2 flex justify-between">
+            <span>Subtotal</span>
+            <span className="tabular-nums">{formatZar(totals.subtotal)}</span>
+          </div>
+          <div className="mb-2 flex justify-between">
+            <span>Total discount</span>
+            <span className="tabular-nums">
+              {totals.discount_total > 0 ? "-" : ""}
+              {formatZar(totals.discount_total)}
+            </span>
+          </div>
+          <div className="flex justify-between border-t pt-2 text-base font-semibold">
             <span>Total</span>
             <span className="tabular-nums">{formatZar(totals.total)}</span>
           </div>

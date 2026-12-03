@@ -393,6 +393,7 @@ export type Database = {
           issue_date: string;
           due_or_valid_until: string | null;
           subtotal: number;
+          discount_total: number;
           vat_total: number;
           total: number;
           notes: string;
@@ -412,6 +413,7 @@ export type Database = {
           issue_date?: string;
           due_or_valid_until?: string | null;
           subtotal?: number;
+          discount_total?: number;
           vat_total?: number;
           total?: number;
           notes?: string;
@@ -431,6 +433,7 @@ export type Database = {
           issue_date?: string;
           due_or_valid_until?: string | null;
           subtotal?: number;
+          discount_total?: number;
           vat_total?: number;
           total?: number;
           notes?: string;
@@ -473,6 +476,8 @@ export type Database = {
           qty: number;
           unit_price: number;
           vat_rate: number;
+          discount_type: "percent" | "amount";
+          discount_value: number;
           sort_order: number;
           done_date: string | null;
         };
@@ -483,6 +488,8 @@ export type Database = {
           qty?: number;
           unit_price?: number;
           vat_rate?: number;
+          discount_type?: "percent" | "amount";
+          discount_value?: number;
           sort_order?: number;
           done_date?: string | null;
         };
@@ -493,6 +500,8 @@ export type Database = {
           qty?: number;
           unit_price?: number;
           vat_rate?: number;
+          discount_type?: "percent" | "amount";
+          discount_value?: number;
           sort_order?: number;
           done_date?: string | null;
         };

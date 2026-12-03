@@ -23,6 +23,8 @@ const PUBLIC_INVOICE_COLUMNS = `
     description,
     qty,
     unit_price,
+    discount_type,
+    discount_value,
     sort_order,
     done_date
   ),
