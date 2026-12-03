@@ -17,6 +17,8 @@ import { customerFacingNotes, DOCUMENT_TYPE_LABELS } from "@/lib/documents";
 import {
   calcDocumentTotals,
   calcLineTotals,
+  formatLineDiscount,
+  hasAnyDiscount,
   formatDate,
   formatZar,
 } from "@/lib/money";
@@ -165,12 +167,58 @@ function lineTable(
       ],
     });
 
+  const showDiscount = hasAnyDiscount(sorted);
+  const cell = (
+    text: string,
+    align: (typeof AlignmentType)[keyof typeof AlignmentType] = AlignmentType.LEFT,
+    opts: { bold?: boolean; size?: number } = {},
+  ) =>
+    new TableCell({
+      children: [
+        new Paragraph({
+          alignment: align,
+          children: [
+            new TextRun({
+              text,
+              size: opts.size ?? 18,
+              bold: opts.bold,
+              font: FONT,
+            }),
+          ],
+        }),
+      ],
+    });
+  const spanCols = showDiscount ? 4 : 3;
+  const summaryRow = (label: string, value: string, bold = false) =>
+    new TableRow({
+      children: [
+        new TableCell({
+          columnSpan: spanCols,
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.RIGHT,
+              children: [
+                new TextRun({
+                  text: label,
+                  bold,
+                  size: bold ? 22 : 18,
+                  font: FONT,
+                }),
+              ],
+            }),
+          ],
+        }),
+        cell(value, AlignmentType.RIGHT, { bold, size: bold ? 22 : 18 }),
+      ],
+    });
+
   const rows = [
     new TableRow({
       children: [
         headerCell("Description"),
         headerCell("Qty", AlignmentType.RIGHT),
         headerCell("Unit", AlignmentType.RIGHT),
+        ...(showDiscount ? [headerCell("Discount", AlignmentType.RIGHT)] : []),
         headerCell("Amount", AlignmentType.RIGHT),
       ],
     }),
@@ -178,48 +226,59 @@ function lineTable(
       const t = calcLineTotals({
         qty: Number(line.qty),
         unit_price: Number(line.unit_price),
-        vat_rate: 0,
+        discount_type: line.discount_type,
+        discount_value: line.discount_value,
       });
-      const cell = (text: string, align: (typeof AlignmentType)[keyof typeof AlignmentType] = AlignmentType.LEFT) =>
-        new TableCell({
-          children: [
-            new Paragraph({
-              alignment: align,
-              children: [
-                new TextRun({ text, size: 18, font: FONT }),
-              ],
-            }),
-          ],
-        });
       return new TableRow({
         children: [
           cell(line.description),
           cell(String(line.qty), AlignmentType.RIGHT),
           cell(formatZar(Number(line.unit_price)), AlignmentType.RIGHT),
+          ...(showDiscount
+            ? [
+                cell(
+                  t.line_discount > 0
+                    ? `${formatLineDiscount(line)} (-${formatZar(t.line_discount)})`
+                    : "",
+                  AlignmentType.RIGHT,
+                ),
+              ]
+            : []),
           cell(formatZar(t.line_excl), AlignmentType.RIGHT),
         ],
       });
     }),
-    new TableRow({
-      children: [
-        new TableCell({ columnSpan: 3, children: [new Paragraph({ children: [] })] }),
-        new TableCell({
+    ...(showDiscount
+      ? [
+          summaryRow("Subtotal:", formatZar(totals.subtotal)),
+          summaryRow("Total discount:", `-${formatZar(totals.discount_total)}`),
+        ]
+      : []),
+    showDiscount
+      ? summaryRow("Total:", formatZar(totals.total), true)
+      : new TableRow({
           children: [
-            new Paragraph({
-              alignment: AlignmentType.RIGHT,
+            new TableCell({
+              columnSpan: 3,
+              children: [new Paragraph({ children: [] })],
+            }),
+            new TableCell({
               children: [
-                new TextRun({
-                  text: `Total: ${formatZar(totals.total)}`,
-                  bold: true,
-                  size: 22,
-                  font: FONT,
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  children: [
+                    new TextRun({
+                      text: `Total: ${formatZar(totals.total)}`,
+                      bold: true,
+                      size: 22,
+                      font: FONT,
+                    }),
+                  ],
                 }),
               ],
             }),
           ],
         }),
-      ],
-    }),
   ];
 
   return new Table({
@@ -316,7 +375,8 @@ export function buildFinancialDocumentDocx({
     lines.map((line) => ({
       qty: Number(line.qty),
       unit_price: Number(line.unit_price),
-      vat_rate: 0,
+      discount_type: line.discount_type,
+      discount_value: line.discount_value,
     })),
   );
 

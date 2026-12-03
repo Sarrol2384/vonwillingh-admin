@@ -1,6 +1,13 @@
 import "server-only";
 
-import { formatDate, formatZar } from "@/lib/money";
+import {
+  calcDocumentTotals,
+  calcLineTotals,
+  formatDate,
+  formatLineDiscount,
+  formatZar,
+  hasAnyDiscount,
+} from "@/lib/money";
 import { hasBankDetails } from "@/lib/company";
 import { customerFacingNotes } from "@/lib/documents";
 import type { Client, CompanySettings, Document, DocumentLine } from "@/lib/supabase/types";
@@ -26,14 +33,28 @@ export function buildInvoiceEmail(args: {
   const subject = `Invoice ${document.number} from ${settings.company_name}`;
 
   const sortedLines = [...lines].sort((a, b) => a.sort_order - b.sort_order);
+  // Discount column and lines only appear when at least one line has a discount.
+  const showDiscount = hasAnyDiscount(sortedLines);
+  const lineInputs = sortedLines.map((line) => ({
+    qty: Number(line.qty),
+    unit_price: Number(line.unit_price),
+    discount_type: line.discount_type,
+    discount_value: line.discount_value,
+  }));
+  const docTotals = calcDocumentTotals(lineInputs);
   const lineRowsHtml = sortedLines
-    .map((line) => {
-      const amount = Number(line.qty) * Number(line.unit_price);
+    .map((line, index) => {
+      const totals = calcLineTotals(lineInputs[index]);
+      const amount = totals.line_excl;
+      const discountCell = showDiscount
+        ? `<td style="padding:8px;border-bottom:1px solid #e5e5e5;text-align:right">${escapeHtml(totals.line_discount > 0 ? formatLineDiscount(line) : "")}</td>
+        `
+        : "";
       return `<tr>
         <td style="padding:8px;border-bottom:1px solid #e5e5e5">${escapeHtml(line.description)}</td>
         <td style="padding:8px;border-bottom:1px solid #e5e5e5;text-align:right">${Number(line.qty)}</td>
         <td style="padding:8px;border-bottom:1px solid #e5e5e5;text-align:right">${escapeHtml(formatZar(Number(line.unit_price)))}</td>
-        <td style="padding:8px;border-bottom:1px solid #e5e5e5;text-align:right">${escapeHtml(formatZar(amount))}</td>
+        ${discountCell}        <td style="padding:8px;border-bottom:1px solid #e5e5e5;text-align:right">${escapeHtml(formatZar(amount))}</td>
       </tr>`;
     })
     .join("");
@@ -67,11 +88,13 @@ export function buildInvoiceEmail(args: {
         <th style="text-align:left;padding:8px;border-bottom:2px solid #111">Description</th>
         <th style="text-align:right;padding:8px;border-bottom:2px solid #111">Qty</th>
         <th style="text-align:right;padding:8px;border-bottom:2px solid #111">Unit</th>
+        ${showDiscount ? '<th style="text-align:right;padding:8px;border-bottom:2px solid #111">Discount</th>' : ""}
         <th style="text-align:right;padding:8px;border-bottom:2px solid #111">Amount</th>
       </tr>
     </thead>
     <tbody>${lineRowsHtml}</tbody>
   </table>
+  ${showDiscount ? `<p style="text-align:right;margin:12px 0 0">Subtotal: ${escapeHtml(formatZar(docTotals.subtotal))}<br/>Total discount: -${escapeHtml(formatZar(docTotals.discount_total))}</p>` : ""}
   <p style="text-align:right;margin-top:12px"><strong>Total: ${escapeHtml(formatZar(Number(document.total)))}</strong></p>
   ${bankHtml}
   ${viewHtml}
@@ -81,11 +104,18 @@ export function buildInvoiceEmail(args: {
 </html>`;
 
   const textLines = sortedLines
-    .map((line) => {
-      const amount = Number(line.qty) * Number(line.unit_price);
-      return `- ${line.description} × ${Number(line.qty)} @ ${formatZar(Number(line.unit_price))} = ${formatZar(amount)}`;
+    .map((line, index) => {
+      const totals = calcLineTotals(lineInputs[index]);
+      const discountText =
+        showDiscount && totals.line_discount > 0
+          ? ` (discount ${formatLineDiscount(line)}: -${formatZar(totals.line_discount)})`
+          : "";
+      return `- ${line.description} × ${Number(line.qty)} @ ${formatZar(Number(line.unit_price))}${discountText} = ${formatZar(totals.line_excl)}`;
     })
     .join("\n");
+  const discountSummaryText = showDiscount
+    ? `Subtotal: ${formatZar(docTotals.subtotal)}\nTotal discount: -${formatZar(docTotals.discount_total)}\n`
+    : "";
 
   const bankText = hasBankDetails(settings)
     ? `\nBank details:\n${settings.bank_name}\nAccount name: ${settings.bank_account_name}\nAccount number: ${settings.bank_account_number}\nBranch code: ${settings.bank_branch_code}\nPlease use ${document.number} as your payment reference.\n`
@@ -99,7 +129,7 @@ Issue date: ${formatDate(document.issue_date)}
 ${document.due_or_valid_until ? `Due date: ${formatDate(document.due_or_valid_until)}\n` : ""}
 ${textLines}
 
-Total: ${formatZar(Number(document.total))}
+${discountSummaryText}Total: ${formatZar(Number(document.total))}
 ${bankText}
 ${viewUrl ? `View invoice: ${viewUrl}\n` : ""}
 ${notes ? `\n${notes}\n` : ""}

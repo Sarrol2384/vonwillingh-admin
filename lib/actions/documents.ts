@@ -34,6 +34,8 @@ const lineSchema = z.object({
   qty: z.coerce.number().positive(),
   unit_price: z.coerce.number().min(0),
   vat_rate: z.coerce.number().min(0).max(100),
+  discount_type: z.enum(["percent", "amount"]).optional().default("percent"),
+  discount_value: z.coerce.number().min(0).optional().default(0),
   sort_order: z.coerce.number().int().min(0),
   done_date: z
     .string()
@@ -56,6 +58,8 @@ function lineInsert(
     qty: line.qty,
     unit_price: line.unit_price,
     vat_rate: 0,
+    discount_type: line.discount_type,
+    discount_value: line.discount_value,
     sort_order: line.sort_order ?? index,
     done_date: line.done_date,
   };
@@ -131,7 +135,8 @@ export async function createDocument(formData: FormData): Promise<ActionResult> 
     parsed.data.lines.map((line) => ({
       qty: line.qty,
       unit_price: line.unit_price,
-      vat_rate: 0,
+      discount_type: line.discount_type,
+      discount_value: line.discount_value,
     })),
   );
   const { data: doc, error } = await supabase
@@ -145,6 +150,7 @@ export async function createDocument(formData: FormData): Promise<ActionResult> 
       due_or_valid_until: dueOrValid,
       notes: customerFacingNotes(parsed.data.notes),
       subtotal: totals.subtotal,
+      discount_total: totals.discount_total,
       vat_total: 0,
       total: totals.total,
       public_token:
@@ -200,7 +206,8 @@ export async function updateDocument(
     parsed.data.lines.map((line) => ({
       qty: line.qty,
       unit_price: line.unit_price,
-      vat_rate: 0,
+      discount_type: line.discount_type,
+      discount_value: line.discount_value,
     })),
   );
 
@@ -214,6 +221,7 @@ export async function updateDocument(
       notes: customerFacingNotes(parsed.data.notes),
       updated_at: new Date().toISOString(),
       subtotal: totals.subtotal,
+      discount_total: totals.discount_total,
       vat_total: 0,
       total: totals.total,
     })
@@ -280,7 +288,8 @@ export async function duplicateDocument(id: string): Promise<ActionResult> {
     lines.map((line) => ({
       qty: Number(line.qty),
       unit_price: Number(line.unit_price),
-      vat_rate: 0,
+      discount_type: line.discount_type,
+      discount_value: line.discount_value,
     })),
   );
 
@@ -298,6 +307,7 @@ export async function duplicateDocument(id: string): Promise<ActionResult> {
           : source.due_or_valid_until,
       notes: customerFacingNotes(source.notes),
       subtotal: totals.subtotal,
+      discount_total: totals.discount_total,
       vat_total: 0,
       total: totals.total,
       source_quote_id: null,
@@ -318,6 +328,8 @@ export async function duplicateDocument(id: string): Promise<ActionResult> {
         qty: line.qty,
         unit_price: line.unit_price,
         vat_rate: 0,
+        discount_type: line.discount_type,
+        discount_value: line.discount_value,
         sort_order: line.sort_order ?? index,
         done_date: line.done_date ?? null,
       })),
@@ -360,7 +372,8 @@ export async function convertQuoteToInvoice(quoteId: string): Promise<ActionResu
     lines.map((line) => ({
       qty: Number(line.qty),
       unit_price: Number(line.unit_price),
-      vat_rate: 0,
+      discount_type: line.discount_type,
+      discount_value: line.discount_value,
     })),
   );
 
@@ -375,6 +388,7 @@ export async function convertQuoteToInvoice(quoteId: string): Promise<ActionResu
       due_or_valid_until: due,
       notes: customerFacingNotes(quote.notes),
       subtotal: totals.subtotal,
+      discount_total: totals.discount_total,
       vat_total: 0,
       total: totals.total,
       source_quote_id: quote.id,
@@ -395,6 +409,8 @@ export async function convertQuoteToInvoice(quoteId: string): Promise<ActionResu
         qty: line.qty,
         unit_price: line.unit_price,
         vat_rate: 0,
+        discount_type: line.discount_type,
+        discount_value: line.discount_value,
         sort_order: line.sort_order ?? index,
         done_date: line.done_date ?? null,
       })),
@@ -451,7 +467,8 @@ export async function createCreditNoteFromInvoice(
     lines.map((line) => ({
       qty: Number(line.qty),
       unit_price: Number(line.unit_price),
-      vat_rate: 0,
+      discount_type: line.discount_type,
+      discount_value: line.discount_value,
     })),
   );
 
@@ -470,6 +487,7 @@ export async function createCreditNoteFromInvoice(
           .join("\n"),
       ),
       subtotal: totals.subtotal,
+      discount_total: totals.discount_total,
       vat_total: 0,
       total: totals.total,
       source_quote_id: null,
@@ -491,6 +509,8 @@ export async function createCreditNoteFromInvoice(
       qty: line.qty,
       unit_price: line.unit_price,
       vat_rate: 0,
+      discount_type: line.discount_type,
+      discount_value: line.discount_value,
       sort_order: line.sort_order ?? index,
       done_date: line.done_date ?? null,
     })),
